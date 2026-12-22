@@ -2,6 +2,7 @@
 
 from crewai import Agent, LLM
 import logging
+import os
 
 from api import movie_tools, book_tools, tv_tools, search_tools
 
@@ -19,6 +20,15 @@ def create_agents(llm: LLM) -> dict:
         Dictionary of agent instances
     """
     try:
+        # Stronger model for the final synthesis step; cheap model for tool-calling agents
+        editor_llm = LLM(
+            model=os.getenv("EDITOR_OPENAI_MODEL", "gpt-4o"),
+            temperature=float(os.getenv("OPENAI_TEMPERATURE", "0.2")),
+            api_key=os.getenv("OPENAI_API_KEY"),
+            timeout=60,
+            max_retries=2,
+        )
+
         # Analysis Agent - Determines user intent and media type
         analysis_agent = Agent(
             role="Media Request Analyst",
@@ -119,7 +129,7 @@ def create_agents(llm: LLM) -> dict:
             verbose=False,
             allow_delegation=False,
             inject_date=True,
-            llm=llm,
+            llm=editor_llm,
             reasoning=True,
             max_reasoning_attempts=3,
             max_iter=5,
