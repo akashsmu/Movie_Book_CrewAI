@@ -10,8 +10,8 @@ from dotenv import load_dotenv
 
 def check_environment():
     """Check if required environment variables are set"""
-    required_vars = ['OPENAI_API_KEY']
-    optional_vars = ['TMDB_API_KEY', 'GOOGLE_BOOKS_API_KEY', 'SERPAPI_KEY']
+    required_vars = []
+    optional_vars = ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'TMDB_API_KEY', 'GOOGLE_BOOKS_API_KEY', 'SERPAPI_KEY']
     
     print("🔍 Checking environment variables...")
     

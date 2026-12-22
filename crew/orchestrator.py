@@ -9,6 +9,7 @@ import logging
 from crew.agents import create_agents
 from crew.tasks import create_tasks
 from crew.errors import RecommendationError, explain_llm_error
+from crew.llm_factory import LLMSettings, build_llm
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from cache_manager import PersistentCacheManager
@@ -25,8 +26,10 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 class MediaRecommendationCrew:
-    def __init__(self):
-        self.llm = self._setup_llm()
+    def __init__(self, settings: LLMSettings):
+        self.settings = settings
+        self.llm = build_llm(settings, settings.model)
+        self.editor_llm = build_llm(settings, settings.editor_model)
         # Shared HTTP session for external API calls (connection pooling + retries)
         try:
             self._http = requests.Session()
@@ -43,7 +46,7 @@ class MediaRecommendationCrew:
         self.external_step_callback = None
         
         # Create agents and tasks using modular functions
-        agents = create_agents(self.llm)
+        agents = create_agents(self.llm, self.editor_llm)
         self.analysis_agent = agents['analysis_agent']
         self.movie_agent = agents['movie_agent']
         self.book_agent = agents['book_agent']
@@ -83,27 +86,6 @@ class MediaRecommendationCrew:
 
         self.latest_trace: list = []
         logger.info("MediaRecommendationCrew initialized successfully")
-    
-    def _setup_llm(self) -> LLM:
-        """Configure and return the LLM with proper error handling"""
-        try:
-            model = os.getenv("OPENAI_MODEL", "gpt-3.5-turbo")
-            temperature = float(os.getenv("OPENAI_TEMPERATURE", "0.7"))
-            api_key = os.getenv("OPENAI_API_KEY")
-
-            if not api_key:
-                raise ValueError("OPENAI_API_KEY environment variable is required")
-
-            return LLM(
-                model=model,
-                temperature=temperature,
-                api_key=api_key,
-                timeout=30,
-                max_retries=2
-            )
-        except Exception as e:
-            logger.error(f"Failed to setup LLM: {e}")
-            raise
     
     def run(self, user_request: str, media_type: str = "movie", genre: Optional[str] = None,
             mood: Optional[str] = None, timeframe: Optional[str] = None,

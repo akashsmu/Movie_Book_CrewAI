@@ -25,13 +25,14 @@ from typing import Dict, List, Optional
 from dotenv import load_dotenv
 from crew import MediaRecommendationCrew
 from crew.errors import RecommendationError
+from crew.llm_factory import LLMSettings
 from personalization_manager import PersonalizationManager
 
 
-@st.cache_resource(show_spinner=False)
-def get_crew() -> MediaRecommendationCrew:
-    """Instantiate the crew once per process and reuse across all Streamlit reruns."""
-    return MediaRecommendationCrew()
+@st.cache_resource(show_spinner=False, max_entries=8)
+def get_crew(provider: str, api_key: str, model: str, editor_model: str) -> MediaRecommendationCrew:
+    """One crew per provider/key/model combination, reused across Streamlit reruns."""
+    return MediaRecommendationCrew(LLMSettings(provider, api_key, model, editor_model))
 from threading import Thread
 from api.movie_tools import DiscoverMoviesTool
 from api.tv_tools import DiscoverTVTool
@@ -61,7 +62,7 @@ class MediaRecommenderApp:
             initial_sidebar_state="expanded"
         )
     
-    def handle_recommendation_request(self, user_input, media_type, genre, mood, timeframe, num_recommendations, use_personalization, user_id):
+    def handle_recommendation_request(self, user_input, media_type, genre, mood, timeframe, num_recommendations, use_personalization, user_id, llm_settings):
         """Handle the core logic of fetching and displaying recommendations"""
         
         # Mapping of tools to agent roles for fallback identification
@@ -144,6 +145,11 @@ class MediaRecommenderApp:
                 ]
                 st.markdown(f"📋 **Configuration**: {' | '.join(config_details)}")
                 
+                if not llm_settings.api_key:
+                    raise RecommendationError(
+                        f"Add your {llm_settings.provider} API key in the sidebar (🔑 AI Provider & API key) to get recommendations."
+                    )
+
                 st.write("Initializing crew...")
                 
                 # Get personalized context if enabled
@@ -153,7 +159,7 @@ class MediaRecommenderApp:
                     personalization_context = self.personalization_manager.get_relevant_memories(user_id, user_input)
                 
                 # Reuse cached crew (agents are expensive to reconstruct)
-                crew = get_crew()
+                crew = get_crew(llm_settings.provider, llm_settings.api_key, llm_settings.model, llm_settings.editor_model)
                 
                 # Map UI media type to internal type
                 internal_media_type = media_type.lower()
@@ -204,7 +210,7 @@ class MediaRecommenderApp:
         st.markdown('<div class="main-header">🎬📚 AI Media Recommender</div>', unsafe_allow_html=True)
         
         # Get sidebar inputs from UI module
-        media_type, genre, mood, timeframe, use_personalization, user_id = render_sidebar(self.personalization_manager)
+        media_type, genre, mood, timeframe, use_personalization, user_id, llm_settings = render_sidebar(self.personalization_manager)
 
         # --- Cache Warming Logic ---
         if 'last_genre' not in st.session_state:
@@ -251,7 +257,7 @@ class MediaRecommenderApp:
             if self.handle_recommendation_request(
                 pivot_query, media_type, genre, mood, timeframe, 
                 st.session_state.get('last_num_recs', 3), # Use last count or default
-                use_personalization, user_id
+                use_personalization, user_id, llm_settings
             ):
                 st.rerun()
 
@@ -303,7 +309,7 @@ class MediaRecommenderApp:
                 
                 self.handle_recommendation_request(
                     actual_input, media_type, genre, mood, timeframe, 
-                    num_recommendations, use_personalization, user_id
+                    num_recommendations, use_personalization, user_id, llm_settings
                 )
             
             else:
