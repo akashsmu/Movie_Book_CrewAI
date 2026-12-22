@@ -9,9 +9,14 @@ import logging
 
 try:
     from mem0 import MemoryClient
+    from importlib.metadata import version as _pkg_version
     MEM0_AVAILABLE = True
+    # mem0ai 2.x requires entity IDs inside `filters`, renames limit -> top_k,
+    # and returns {"results": [...]} instead of a bare list.
+    MEM0_V2_SDK = int(_pkg_version("mem0ai").split(".")[0]) >= 2
 except ImportError:
     MEM0_AVAILABLE = False
+    MEM0_V2_SDK = False
     print("Warning: mem0ai not found. Personalization will be limited.")
 
 logger = logging.getLogger(__name__)
@@ -58,13 +63,23 @@ class PersonalizationManager:
             except Exception as e:
                 logger.error(f"Failed to add memory to Mem0: {e}")
 
+    def _search_memories(self, query: str, user_id: str, limit: int = 5) -> List[Dict]:
+        """Search Mem0 across SDK generations; always returns a list of result dicts."""
+        if MEM0_V2_SDK:
+            raw = self.memory.search(query, filters={"user_id": user_id}, top_k=limit)
+        else:
+            raw = self.memory.search(query, user_id=user_id, limit=limit)
+        if isinstance(raw, dict):
+            raw = raw.get("results", [])
+        return raw or []
+
     def get_relevant_memories(self, user_id: str, query: str, limit: int = 5) -> str:
         """Retrieve relevant context strings for a given query"""
         if not self.memory:
             return self.get_user_context(user_id) # Fallback to legacy
             
         try:
-            results = self.memory.search(query, user_id=user_id, limit=limit)
+            results = self._search_memories(query, user_id, limit)
             # Results are typically a list of dicts with 'text', 'score'.
             
             if not results:
@@ -191,7 +206,7 @@ class PersonalizationManager:
                 try:
                     # Search using title to find relevant memories
                     query = f"User added to watchlist {item.get('type')} '{item.get('title')}'."
-                    results = self.memory.search(query, user_id=user_id, limit=5)
+                    results = self._search_memories(query, user_id, 5)
                     
                     for res in results:
                         # Check metadata or text content
@@ -271,7 +286,7 @@ class PersonalizationManager:
                 existing_memory_id = None
                 search_query = f"feedback {title}"
                 # Mem0 Platform search expects 'query'
-                results = self.memory.search(query=search_query, user_id=user_id, limit=5)
+                results = self._search_memories(search_query, user_id, 5)
                 
                 for res in results:
                     meta = res.get('metadata', {})
