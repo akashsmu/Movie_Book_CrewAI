@@ -85,7 +85,7 @@ FOR EACH MOVIE PROVIDE:
 - Genre, rating (out of 10)
 - Brief description (2-3 sentences)
 - Why it matches the request
-- 2-3 similar movie titles
+- 2-3 similar movie titles (use the "Similar:" values from the tool output verbatim; do not invent)
 - image_url and trailer_url (from the tool response — do NOT invent)""",
             agent=agents['movie_agent'],
             expected_output=(
@@ -125,7 +125,7 @@ FOR EACH SHOW PROVIDE:
 - Genre, rating (out of 10)
 - Number of seasons (format: "Seasons: X")
 - Number of episodes (format: "Episodes: Y")
-- Brief description, why it matches, 2-3 similar shows
+- Brief description, why it matches, 2-3 similar shows (use the "Similar:" values from the tool output verbatim; do not invent)
 - image_url and trailer_url (from the tool — do NOT invent)""",
             agent=agents['tv_agent'],
             expected_output=(

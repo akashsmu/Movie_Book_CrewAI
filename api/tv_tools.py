@@ -9,6 +9,7 @@ from crewai.tools import BaseTool
 from pydantic import BaseModel, Field
 
 from utils.cache_decorator import cache_api_call
+from api.tmdb_helpers import fetch_similar_titles
 from utils.http_session import _session
 
 # Module logger
@@ -108,6 +109,7 @@ class TVSearchTool(BaseTool):
                     f"{episodes_str}\\n"
                     f"Description: {show['description']}\\n"
                     f"ID: {show['id']}\\n"
+                    f"Similar: {', '.join(fetch_similar_titles(kind='tv', tmdb_id=show['id'])) or 'N/A'}\\n"
                     f"Image: {show['image_url']}\\n"
                     f"Trailer: {show.get('trailer_url', 'N/A')}"
                 )
@@ -470,6 +472,7 @@ class DiscoverTVTool(BaseTool):
                     f"Year: {str(show.get('first_air_date', 'N/A'))[:4]}\\n"
                     f"Rating: {round(show.get('vote_average', 0), 1)}/10\\n"
                     f"Description: {show.get('overview', 'No description available')}\\n"
+                    f"Similar: {', '.join(fetch_similar_titles(kind='tv', tmdb_id=show_id)) or 'N/A'}\\n"
                     f"Image: {image_url}\\n"
                     f"Trailer: {trailer_url if trailer_url else 'N/A'}"
                 )
