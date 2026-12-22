@@ -59,7 +59,7 @@ class SimilarTitlesTool(BaseTool):
             if not similar_titles:
                 return f"No similar {media_type}s found for '{title}'."
             
-            return f"Similar {media_type}s to '{title}':\\n" + "\\n".join([f"• {title}" for title in similar_titles])
+            return f"Similar {media_type}s to '{title}':\n" + "\n".join([f"• {title}" for title in similar_titles])
             
         except Exception as e:
             return f"Error finding similar titles: {str(e)}"
@@ -98,13 +98,13 @@ class NewsSearchTool(BaseTool):
                 source_name = source_info.get('name', 'N/A') if isinstance(source_info, dict) else 'N/A'
                 
                 news_items.append(
-                    f"Title: {result.get('title', 'N/A')}\\n"
-                    f"Source: {source_name}\\n"
-                    f"Date: {result.get('date', 'N/A')}\\n"
+                    f"Title: {result.get('title', 'N/A')}\n"
+                    f"Source: {source_name}\n"
+                    f"Date: {result.get('date', 'N/A')}\n"
                     f"Snippet: {result.get('snippet', 'N/A')[:100]}..."
                 )
             
-            return "Recent News:\\n" + "\\n---\\n".join(news_items)
+            return "Recent News:\n" + "\n---\n".join(news_items)
             
         except Exception as e:
             return f"Error searching news: {str(e)}"
@@ -143,12 +143,12 @@ class TrendingMediaTool(BaseTool):
                 title = result.get('title', '')
                 snippet = result.get('snippet', '')
                 if title and not title.startswith('People also ask'):
-                    trending_items.append(f"• {title}\\n  {snippet[:100]}...")
+                    trending_items.append(f"• {title}\n  {snippet[:100]}...")
             
             if not trending_items:
                 return f"No trending {media_type}s found."
             
-            return f"Currently Trending {media_type.title()}s:\\n" + "\\n".join(trending_items)
+            return f"Currently Trending {media_type.title()}s:\n" + "\n".join(trending_items)
             
         except Exception as e:
             return f"Error searching trending media: {str(e)}"
