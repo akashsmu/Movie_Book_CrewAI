@@ -97,17 +97,17 @@ class MovieSearchTool(BaseTool):
             formatted_results = []
             for movie in movies:
                 formatted_results.append(
-                    f"Title: {movie['title']} ({movie['year']})\\n"
-                    f"Rating: {movie['rating']}/10\\n"
-                    f"Genre: {movie['genre']}\\n"
-                    f"Description: {movie['description']}\\n"
-                    f"ID: {movie['id']}\\n"
-                    f"Similar: {', '.join(fetch_similar_titles(kind='movie', tmdb_id=movie['id'])) or 'N/A'}\\n"
-                    f"Image: {movie['image_url']}\\n"
+                    f"Title: {movie['title']} ({movie['year']})\n"
+                    f"Rating: {movie['rating']}/10\n"
+                    f"Genre: {movie['genre']}\n"
+                    f"Description: {movie['description']}\n"
+                    f"ID: {movie['id']}\n"
+                    f"Similar: {', '.join(fetch_similar_titles(kind='movie', tmdb_id=movie['id'])) or 'N/A'}\n"
+                    f"Image: {movie['image_url']}\n"
                     f"Trailer: {movie.get('trailer_url', 'N/A')}"
                 )
             
-            return "\\n---\\n".join(formatted_results)
+            return "\n---\n".join(formatted_results)
             
         except Exception as e:
             return f"Error searching movies: {str(e)}"
@@ -250,13 +250,13 @@ class MovieDetailsTool(BaseTool):
                     break
 
             return (
-                f"Title: {title} ({release_year})\\n"
-                f"Rating: {rating}/10\\n"
-                f"Genre: {genre_str if genre_str else 'Unknown'}\\n"
-                f"Duration: {duration}\\n"
-                f"Description: {description}\\n"
-                f"Cast: {cast_str if cast_str else 'N/A'}\\n"
-                f"Image: {image_url}\\n"
+                f"Title: {title} ({release_year})\n"
+                f"Rating: {rating}/10\n"
+                f"Genre: {genre_str if genre_str else 'Unknown'}\n"
+                f"Duration: {duration}\n"
+                f"Description: {description}\n"
+                f"Cast: {cast_str if cast_str else 'N/A'}\n"
+                f"Image: {image_url}\n"
                 f"Trailer: {trailer_url if trailer_url else 'N/A'}"
             )
             
@@ -312,15 +312,15 @@ class PopularMoviesTool(BaseTool):
             formatted_results = []
             for movie in movies:
                 formatted_results.append(
-                    f"Title: {movie['title']} ({movie['year']})\\n"
-                    f"Rating: {movie['rating']}/10\\n"
-                    f"Genre: {movie['genre']}\\n"
-                    f"Description: {movie['description']}\\n"
-                    f"Image: {movie['image_url']}\\n"
+                    f"Title: {movie['title']} ({movie['year']})\n"
+                    f"Rating: {movie['rating']}/10\n"
+                    f"Genre: {movie['genre']}\n"
+                    f"Description: {movie['description']}\n"
+                    f"Image: {movie['image_url']}\n"
                     f"Trailer: {movie.get('trailer_url', 'N/A')}"
                 )
             
-            return "Popular Movies:\\n" + "\\n---\\n".join(formatted_results)
+            return "Popular Movies:\n" + "\n---\n".join(formatted_results)
             
         except Exception as e:
             return f"Error getting popular movies: {str(e)}. Using fallback data."
@@ -444,16 +444,16 @@ class DiscoverMoviesTool(BaseTool):
                 image_url = f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else None
                 
                 formatted_results.append(
-                    f"Title: {movie.get('title')}\\n"
-                    f"Year: {str(movie.get('release_date', 'N/A'))[:4]}\\n"
-                    f"Rating: {round(movie.get('vote_average', 0), 1) if movie.get('vote_average') else 'N/A'}/10\\n"
-                    f"Description: {movie.get('overview', 'No description available')}\\n"
-                    f"Similar: {', '.join(fetch_similar_titles(kind='movie', tmdb_id=movie_id)) or 'N/A'}\\n"
-                    f"Image: {image_url}\\n"
+                    f"Title: {movie.get('title')}\n"
+                    f"Year: {str(movie.get('release_date', 'N/A'))[:4]}\n"
+                    f"Rating: {round(movie.get('vote_average', 0), 1) if movie.get('vote_average') else 'N/A'}/10\n"
+                    f"Description: {movie.get('overview', 'No description available')}\n"
+                    f"Similar: {', '.join(fetch_similar_titles(kind='movie', tmdb_id=movie_id)) or 'N/A'}\n"
+                    f"Image: {image_url}\n"
                     f"Trailer: {trailer_url if trailer_url else 'N/A'}"
                 )
             
-            return "\\n---\\n".join(formatted_results)
+            return "\n---\n".join(formatted_results)
 
         except Exception as e:
             return f"Error executing discover_movies: {str(e)}"

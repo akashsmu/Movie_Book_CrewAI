@@ -65,17 +65,17 @@ class BookSearchTool(BaseTool):
             formatted_results = []
             for book in books:
                 formatted_results.append(
-                    f"Title: {book['title']}\\n"
-                    f"Author(s): {', '.join(book['authors'])}\\n"
-                    f"Published: {book['published_year']}\\n"
-                    f"Genre: {book['genre']}\\n"
-                    f"Rating: {book['rating']}/5\\n"
-                    f"Description: {book['description'][:200]}...\\n"
-                    f"Image: {book['image_url']}\\n"
+                    f"Title: {book['title']}\n"
+                    f"Author(s): {', '.join(book['authors'])}\n"
+                    f"Published: {book['published_year']}\n"
+                    f"Genre: {book['genre']}\n"
+                    f"Rating: {book['rating']}/5\n"
+                    f"Description: {book['description'][:200]}...\n"
+                    f"Image: {book['image_url']}\n"
                     f"Preview: {book['preview_url']}"
                 )
             
-            return "\\n---\\n".join(formatted_results)
+            return "\n---\n".join(formatted_results)
             
         except requests.exceptions.RequestException as e:
             return f"Network error searching books: {str(e)}"
@@ -126,14 +126,14 @@ class BookDetailsTool(BaseTool):
                 return "Book details not found."
             
             return (
-                f"Title: {book_info['title']}\\n"
-                f"Author(s): {', '.join(book_info['authors'])}\\n"
-                f"Published: {book_info['published_year']}\\n"
-                f"Genre: {book_info['genre']}\\n"
-                f"Rating: {book_info['rating']}/5\\n"
-                f"Pages: {book_info.get('page_count', 'N/A')}\\n"
-                f"Publisher: {book_info.get('publisher', 'Unknown')}\\n"
-                f"Description: {book_info['description']}\\n"
+                f"Title: {book_info['title']}\n"
+                f"Author(s): {', '.join(book_info['authors'])}\n"
+                f"Published: {book_info['published_year']}\n"
+                f"Genre: {book_info['genre']}\n"
+                f"Rating: {book_info['rating']}/5\n"
+                f"Pages: {book_info.get('page_count', 'N/A')}\n"
+                f"Publisher: {book_info.get('publisher', 'Unknown')}\n"
+                f"Description: {book_info['description']}\n"
                 f"Image: {book_info.get('image_url')}"
             )
         except requests.exceptions.RequestException as e:

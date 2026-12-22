@@ -102,19 +102,19 @@ class TVSearchTool(BaseTool):
                 episodes_str = f"Episodes: {details.get('number_of_episodes', 'N/A')}" if details else ""
                 
                 formatted_results.append(
-                    f"Title: {show['title']} ({show['year']})\\n"
-                    f"Rating: {show['rating']}/10\\n"
-                    f"Genre: {show['genre']}\\n"
-                    f"{seasons_str}\\n"
-                    f"{episodes_str}\\n"
-                    f"Description: {show['description']}\\n"
-                    f"ID: {show['id']}\\n"
-                    f"Similar: {', '.join(fetch_similar_titles(kind='tv', tmdb_id=show['id'])) or 'N/A'}\\n"
-                    f"Image: {show['image_url']}\\n"
+                    f"Title: {show['title']} ({show['year']})\n"
+                    f"Rating: {show['rating']}/10\n"
+                    f"Genre: {show['genre']}\n"
+                    f"{seasons_str}\n"
+                    f"{episodes_str}\n"
+                    f"Description: {show['description']}\n"
+                    f"ID: {show['id']}\n"
+                    f"Similar: {', '.join(fetch_similar_titles(kind='tv', tmdb_id=show['id'])) or 'N/A'}\n"
+                    f"Image: {show['image_url']}\n"
                     f"Trailer: {show.get('trailer_url', 'N/A')}"
                 )
             
-            return "\\n---\\n".join(formatted_results)
+            return "\n---\n".join(formatted_results)
             
         except Exception as e:
             return f"Error searching TV shows: {str(e)}"
@@ -284,14 +284,14 @@ class TVDetailsTool(BaseTool):
                     break
             
             return (
-                f"Title: {title} ({year})\\n"
-                f"Rating: {rating}/10\\n"
-                f"Genre: {genre_str if genre_str else 'Unknown'}\\n"
-                f"Seasons: {num_seasons} ({num_episodes} episodes)\\n"
-                f"Status: {status}\\n"
-                f"Description: {description}\\n"
-                f"Cast: {cast_str if cast_str else 'N/A'}\\n"
-                f"Image: {image_url}\\n"
+                f"Title: {title} ({year})\n"
+                f"Rating: {rating}/10\n"
+                f"Genre: {genre_str if genre_str else 'Unknown'}\n"
+                f"Seasons: {num_seasons} ({num_episodes} episodes)\n"
+                f"Status: {status}\n"
+                f"Description: {description}\n"
+                f"Cast: {cast_str if cast_str else 'N/A'}\n"
+                f"Image: {image_url}\n"
                 f"Trailer: {trailer_url if trailer_url else 'N/A'}"
             )
             
@@ -347,15 +347,15 @@ class PopularTVTool(BaseTool):
             formatted_results = []
             for show in shows:
                 formatted_results.append(
-                    f"Title: {show['title']} ({show['year']})\\n"
-                    f"Rating: {show['rating']}/10\\n"
-                    f"Genre: {show['genre']}\\n"
-                    f"Description: {show['description']}\\n"
-                    f"Image: {show['image_url']}\\n"
+                    f"Title: {show['title']} ({show['year']})\n"
+                    f"Rating: {show['rating']}/10\n"
+                    f"Genre: {show['genre']}\n"
+                    f"Description: {show['description']}\n"
+                    f"Image: {show['image_url']}\n"
                     f"Trailer: {show.get('trailer_url', 'N/A')}"
                 )
             
-            return "Popular TV Shows:\\n" + "\\n---\\n".join(formatted_results)
+            return "Popular TV Shows:\n" + "\n---\n".join(formatted_results)
             
         except Exception as e:
             return f"Error: {str(e)}"
@@ -468,16 +468,16 @@ class DiscoverTVTool(BaseTool):
                 image_url = f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else None
                 
                 formatted_results.append(
-                    f"Title: {show.get('name')}\\n"
-                    f"Year: {str(show.get('first_air_date', 'N/A'))[:4]}\\n"
-                    f"Rating: {round(show.get('vote_average', 0), 1)}/10\\n"
-                    f"Description: {show.get('overview', 'No description available')}\\n"
-                    f"Similar: {', '.join(fetch_similar_titles(kind='tv', tmdb_id=show_id)) or 'N/A'}\\n"
-                    f"Image: {image_url}\\n"
+                    f"Title: {show.get('name')}\n"
+                    f"Year: {str(show.get('first_air_date', 'N/A'))[:4]}\n"
+                    f"Rating: {round(show.get('vote_average', 0), 1)}/10\n"
+                    f"Description: {show.get('overview', 'No description available')}\n"
+                    f"Similar: {', '.join(fetch_similar_titles(kind='tv', tmdb_id=show_id)) or 'N/A'}\n"
+                    f"Image: {image_url}\n"
                     f"Trailer: {trailer_url if trailer_url else 'N/A'}"
                 )
             
-            return "\\n---\\n".join(formatted_results)
+            return "\n---\n".join(formatted_results)
 
         except Exception as e:
             return f"Error executing discover_tv_shows: {str(e)}"
