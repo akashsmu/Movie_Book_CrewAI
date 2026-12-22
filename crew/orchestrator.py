@@ -8,6 +8,7 @@ import time
 import logging
 from crew.agents import create_agents
 from crew.tasks import create_tasks
+from crew.errors import RecommendationError, explain_llm_error
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from cache_manager import PersistentCacheManager
@@ -186,7 +187,9 @@ class MediaRecommendationCrew:
         except Exception as e:
             execution_time = time.time() - start_time
             logger.error(f"Crew execution failed after {execution_time:.2f}s: {e}")
-            return self._get_fallback_recommendations(user_request, media_type)
+            if isinstance(e, RecommendationError):
+                raise
+            raise explain_llm_error(e) from e
 
         finally:
             if hasattr(self, '_current_media_type'):
@@ -434,8 +437,11 @@ class MediaRecommendationCrew:
         
         # Validate we have recommendations
         if not recommendations:
-            logger.warning("No recommendations parsed from crew result, using fallback")
-            return self._get_fallback_recommendations(user_request, media_type)
+            logger.warning("No recommendations could be parsed from the crew result")
+            raise RecommendationError(
+                "The AI responded, but not in a form I could read as recommendations. Please try again.",
+                detail=str(result)[:500],
+            )
         
         # Enrich and validate recommendations
         try:
@@ -758,27 +764,3 @@ class MediaRecommendationCrew:
         except Exception:
             pass
         return None
-    
-    def _get_fallback_recommendations(self, user_request: str, media_type: str) -> List[Dict]:
-        """Provide high-quality fallback recommendations"""
-        logger.info(f"Using fallback recommendations for: {user_request}")
-        
-        fallback_data = {
-            'movie': [
-                {"title": "Inception", "type": "movie", "year": "2010", "genre": "Sci-Fi, Thriller", "rating": 8.8, "description": "A thief who steals corporate secrets through dream-sharing technology.", "why_recommended": "Masterpiece of sci-fi cinema.", "similar_titles": ["The Matrix"]},
-                {"title": "The Dark Knight", "type": "movie", "year": "2008", "genre": "Action, Crime", "rating": 9.0, "description": "Batman sets out to dismantle the remaining criminal organizations.", "why_recommended": "Defining superhero movie.", "similar_titles": ["Batman Begins"]}
-            ],
-            'book': [
-                {"title": "Project Hail Mary", "type": "book", "year": "2021", "genre": "Sci-Fi", "rating": 4.8, "description": "A lone astronaut must save the earth.", "why_recommended": "Engaging hard sci-fi.", "similar_titles": ["The Martian"]},
-                {"title": "Dune", "type": "book", "year": "1965", "genre": "Sci-Fi", "rating": 4.7, "description": "The story of Paul Atreides.", "why_recommended": "Epic masterpiece.", "similar_titles": ["Foundation"]}
-            ],
-            'tv': [
-                {"title": "Breaking Bad", "type": "tv", "year": "2008", "genre": "Crime, Drama", "rating": 9.5, "description": "A high school chemistry teacher turned manufacturing drug dealer.", "why_recommended": "Widely considered one of the best shows ever made.", "similar_titles": ["Better Call Saul", "Ozark"]},
-                {"title": "Stranger Things", "type": "tv", "year": "2016", "genre": "Sci-Fi, Horror", "rating": 8.7, "description": "When a young boy vanishes, a small town uncovers a mystery.", "why_recommended": "Nostalgic and thrilling.", "similar_titles": ["Dark", "The OA"]}
-            ]
-        }
-        
-        if media_type in fallback_data:
-            return fallback_data[media_type][:3]
-        
-        return fallback_data['movie'][:3] # Default
