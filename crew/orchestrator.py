@@ -435,6 +435,12 @@ class MediaRecommendationCrew:
         try:
             logger.debug(f"Raw result type: {type(result)}")
             
+            # Preferred path: schema-validated output from the editor task
+            structured = getattr(result, 'pydantic', None)
+            if structured is not None and getattr(structured, 'recommendations', None):
+                logger.info("Using structured (pydantic) crew output")
+                return [r.model_dump() for r in structured.recommendations]
+
             # Handle different result types
             if isinstance(result, list):
                 logger.info("Result is already a list")

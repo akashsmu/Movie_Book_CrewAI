@@ -3,6 +3,8 @@
 from crewai import Task
 import logging
 
+from crew.schemas import RecommendationList
+
 logger = logging.getLogger(__name__)
 
 
@@ -223,7 +225,7 @@ If the Analysis Agent flagged a contradiction:
    - Why it is still a good match
 
 OUTPUT RULES:
-- Return ONLY a valid JSON array — no prose before or after.
+- Return a JSON object {{"recommendations": [...]}} — no prose before or after.
 - Exactly {num_recommendations} items.
 - URLs: use ONLY values provided by the specialist agents.
   Never invent or guess image_url / trailer_url values.
@@ -257,6 +259,7 @@ JSON SCHEMA (each item):
                 "No text outside the JSON array."
             ),
             max_iter=3,
+            output_pydantic=RecommendationList,
             context=[analysis_task, movie_task, book_task, tv_series_task, research_task],
         )
 
