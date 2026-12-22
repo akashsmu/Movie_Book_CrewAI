@@ -24,6 +24,7 @@ import json
 from typing import Dict, List, Optional
 from dotenv import load_dotenv
 from crew import MediaRecommendationCrew
+from crew.errors import RecommendationError
 from personalization_manager import PersonalizationManager
 
 
@@ -183,8 +184,17 @@ class MediaRecommenderApp:
                 status.update(label="✅ Recommendations found!", state="complete", expanded=False)
                 return True
                 
+            except RecommendationError as e:
+                st.session_state.pop('recommendations', None)
+                status.update(label="❌ Couldn't get recommendations", state="error", expanded=True)
+                st.error(e.user_message)
+                if e.detail:
+                    with st.expander("Technical details"):
+                        st.code(e.detail)
+                return False
             except Exception as e:
-                status.update(label="❌ Error occurred", state="error")
+                st.session_state.pop('recommendations', None)
+                status.update(label="❌ Error occurred", state="error", expanded=True)
                 st.error(f"Error getting recommendations: {str(e)}")
                 return False
 
@@ -238,12 +248,12 @@ class MediaRecommenderApp:
                 del st.session_state.recommendations
             
             # Auto-trigger search
-            self.handle_recommendation_request(
+            if self.handle_recommendation_request(
                 pivot_query, media_type, genre, mood, timeframe, 
                 st.session_state.get('last_num_recs', 3), # Use last count or default
                 use_personalization, user_id
-            )
-            st.rerun()
+            ):
+                st.rerun()
 
         # Main input area
         col1, col2 = st.columns([2, 1])
