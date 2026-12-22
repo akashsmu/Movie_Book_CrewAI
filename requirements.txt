@@ -10,4 +10,4 @@ google-api-python-client>=2.150.0
 ragas>=0.2.0
 datasets>=3.0.0
 Pillow>=11.0.0
-mem0ai>=0.1.13
+mem0ai>=2.0.0,<3
