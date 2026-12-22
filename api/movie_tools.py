@@ -28,8 +28,8 @@ class MovieDetailsInput(BaseModel):
 
 class DiscoverMoviesInput(BaseModel):
     genre: str = Field(description="The genre to filter by (e.g., 'Action', 'Science Fiction')")
-    min_rating: Optional[float] = Field(default=None, description="Minimum rating (0-10) to filter by")
-    sort_by: Optional[str] = Field(default="popularity.desc", description="Sort order (default: popularity.desc)")
+    min_rating: Optional[float] = Field(default=6.5, description="Minimum rating (0-10), default 6.5")
+    sort_by: Optional[str] = Field(default="vote_average.desc", description="Sort order (default: vote_average.desc)")
 
 
 class MovieSearchTool(BaseTool):
@@ -408,8 +408,8 @@ class DiscoverMoviesTool(BaseTool):
                         genre_id = v
                         break
             
-            page = random.randint(1, 5)  # Randomize page for diversity
-            
+            page = random.randint(1, 3)  # Stay in high-quality range
+
             url = "https://api.themoviedb.org/3/discover/movie"
             params = {
                 'api_key': api_key,
@@ -417,11 +417,9 @@ class DiscoverMoviesTool(BaseTool):
                 'sort_by': sort_by,
                 'language': 'en-US',
                 'page': page,
-                'vote_count.gte': 100  # Ensure decent quality
+                'vote_count.gte': 200,          # Enough votes to trust the rating
+                'vote_average.gte': min_rating or 6.5,
             }
-            
-            if min_rating:
-                params['vote_average.gte'] = min_rating
             
             logger.debug(f"DiscoverMoviesTool: discovering genre={genre} (id={genre_id}) min_rating={min_rating} page={page}")
             response = _session.get(url, params=params, timeout=5)

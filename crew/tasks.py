@@ -1,286 +1,276 @@
 """Task definitions for the Media Recommendation Crew."""
 
 from crewai import Task
-from crewai import Agent
 import logging
 
 logger = logging.getLogger(__name__)
 
 
 def create_tasks(agents: dict) -> dict:
-    """
-    Create all tasks for the media recommendation crew.
-    
-    Args:
-        agents: Dictionary of agent instances from create_agents()
-        
-    Returns:
-        Dictionary of task instances
-    """
     try:
-        #Analysis task
+        # -----------------------------------------------------------------
+        # 1. Analysis task
+        # -----------------------------------------------------------------
         analysis_task = Task(
-            description="""ANALYZE USER REQUEST:
-            
-            User Request: {user_request}
-            Personalization Context: {personalization_context}
-            
-            YOUR MISSION:
-            1. Determine primary media type preference (movie/book/tv series)
-            2. Extract specific genres, themes, and moods
-            3. Identify timeframe preferences
-            4. Note any special requirements or constraints
-            5. **DETECT CONTRADICTIONS**: Identify if the request contains impossible or contradictory requirements
-            
-            CONTRADICTION DETECTION EXAMPLES:
-            - "Happy movie about the Titanic" (happy mood + tragic historical event)
-            - "Short 3-hour movie" (short duration + long duration)
-            - "Lighthearted comedy about the Holocaust" (comedic tone + tragic subject)
-            - "Uplifting book about depression" (mood contradiction)
-            - "Relaxing horror movie" (genre-mood conflict)
-            
-            OPTIMIZATION:
-            - If the request is simple (e.g. 'action movies', 'best sci-fi books'), skip detailed analysis and return a standard profile immediately.
-            - Do not over-analyze simple queries.
-            
-            OUTPUT FORMAT:
-            - Media Type: [movie/book/tv]
-            - Key Genres: [comma-separated list]
-            - Mood/Tone: [primary mood]
-            - Timeframe: [specific preference]
-            - Special Requirements: [any specific asks]
-            - Contradiction Detected: [yes/no - explain if yes]""",
+            description="""ANALYZE USER REQUEST AND PRODUCE SEARCH PARAMETERS
+
+User Request: {user_request}
+Personalization Context: {personalization_context}
+
+YOUR MISSION:
+1. Determine primary media type (movie / book / tv series).
+2. Extract genres, themes, moods, and timeframe.
+3. Detect contradictions (e.g. "happy Titanic movie", "relaxing horror").
+4. Produce a concise API_QUERY string the specialist agent should use
+   when calling the search or discover tool.
+
+API_QUERY RULES:
+- For a SPECIFIC title request  → use the title as the query.
+- For a GENRE / MOOD / THEME request → use 2-4 keyword terms
+  that map well to TMDB / Google Books (e.g. "science fiction space
+  adventure", "psychological thriller mystery").
+- Do NOT put the full user sentence as the query.
+- Keep it under 10 words.
+
+OPTIMIZATION:
+- Simple requests ("sci-fi movies", "action books") → return a minimal
+  profile immediately without deep analysis.
+
+OUTPUT FORMAT (every field on its own line):
+Media Type: [movie/book/tv]
+Key Genres: [comma-separated]
+Mood/Tone: [primary mood]
+Timeframe: [preference or N/A]
+Special Requirements: [any extras, or none]
+Contradiction Detected: [yes – reason | no]
+API_QUERY: [the compact search string to pass to the tool]""",
             agent=agents['analysis_agent'],
-            expected_output="Detailed breakdown of user preferences including media type, genres, moods, and constraints.",
+            expected_output=(
+                "Structured breakdown with Media Type, Key Genres, Mood/Tone, "
+                "Timeframe, Special Requirements, Contradiction Detected, and API_QUERY."
+            ),
             max_iter=3,
         )
-        
-        # Movie recommendation task
+
+        # -----------------------------------------------------------------
+        # 2. Movie task
+        # -----------------------------------------------------------------
         movie_task = Task(
-            description="""FIND MOVIE RECOMMENDATIONS:
-            
-            User Preferences:
-            - Media Type: {media_type}
-            - Genre: {genre}
-            - Mood: {mood}
-            - Timeframe: {timeframe}
-            - Specific Request: {user_request}
-            - Number Needed: {num_recommendations}
-            
-            REQUIREMENTS:
-            - Find {num_recommendations} highly-rated movies
-            - Match user preferences closely
-            - Include diverse options when possible
-            - Use TMDB API for accurate data
-            
-            FOR EACH MOVIE, PROVIDE:
-            - Title and release year
-            - Genre classification
-            - Rating (out of 10)
-            - Brief description
-            - Why it matches user preferences
-            - 2-3 similar movies
-            - Image/Poster URL (from search results)
-            - Trailer URL (from search results)
-            
-            SMART STOPPING RULES:
-            1. If the user asks for a specific genre (e.g. 'sci-fi', 'action'), use 'discover_movies' tool first. It gives diverse, high-quality results.
-            2. If your FIRST search returns {num_recommendations} or more high-quality movies with images and trailers, STOP and return them immediately.
-            3. Do NOT run the exact same search query twice.
-            4. Only use 'get_movie_details' if you critically need cast/runtime info not in the search results.
-            """,
+            description="""FIND MOVIE RECOMMENDATIONS
+
+User Preferences:
+- Request: {user_request}
+- Genre: {genre}
+- Mood: {mood}
+- Timeframe: {timeframe}
+- Count needed: {num_recommendations}
+
+SEARCH STRATEGY (follow in order):
+1. Read the Analysis Agent's API_QUERY from the context above.
+2. If the request names a SPECIFIC movie title → call `search_movies`
+   with that title as the query.
+3. If the request is about a GENRE or MOOD → call `discover_movies`
+   with the detected genre. This gives fresher, more diverse results
+   than a keyword search.
+4. If the first call returns {num_recommendations}+ usable movies with
+   images, STOP — do not search again.
+5. Only call `get_movie_details` when you critically need runtime/cast
+   that is missing from the search results.
+6. Never repeat the exact same query twice.
+
+FOR EACH MOVIE PROVIDE:
+- Title, release year
+- Genre, rating (out of 10)
+- Brief description (2-3 sentences)
+- Why it matches the request
+- 2-3 similar movie titles
+- image_url and trailer_url (from the tool response — do NOT invent)""",
             agent=agents['movie_agent'],
-            expected_output="""List of {num_recommendations} movie recommendations with complete details.
-            Each must include: title, year, genre, rating, description, why_recommended, similar_titles, image_url, trailer_url.""",
-            async_execution=False,
+            expected_output=(
+                "List of {num_recommendations} movies. Each must include: "
+                "title, year, genre, rating, description, why_recommended, "
+                "similar_titles, image_url, trailer_url."
+            ),
+            context=[analysis_task],
             max_iter=5,
         )
-        
-        # TV recommendation task
+
+        # -----------------------------------------------------------------
+        # 3. TV task
+        # -----------------------------------------------------------------
         tv_series_task = Task(
-            description="""FIND TV SERIES RECOMMENDATIONS:
-            
-            User Preferences:
-            - Media Type: {media_type}
-            - Genre: {genre}
-            - Mood: {mood}
-            - Timeframe: {timeframe}
-            - Specific Request: {user_request}
-            - Number Needed: {num_recommendations}
-            
-            REQUIREMENTS:
-            - Find {num_recommendations} highly-rated TV shows
-            - Match user preferences closely
-            - Include diverse options when possible
-            - Use TMDB API for accurate data
-            
-            FOR EACH TV SHOW, PROVIDE:
-            - Title and first air year
-            - Genre classification
-            - Rating (out of 10)
-            - Number of seasons (Format: "Seasons: X")
-            - Number of episodes (Format: "Episodes: Y")
-            - Brief description
-            - Why it matches user preferences
-            - 2-3 similar shows
-            - Image/Poster URL (from search results)
-            - Trailer URL (from search results)
-            
-            SMART STOPPING RULES:
-            1. If your FIRST search returns {num_recommendations} or more high-quality shows with images, STOP and return them immediately.
-            2. Do NOT run the exact same search query twice.
-            
-            STRATEGY:
-            - If 'Specific Request' contains a show name -> Use 'search_tv_shows' with that name.
-            - If request is for a genre -> Use 'discover_tv_shows'.
-            """,
+            description="""FIND TV SERIES RECOMMENDATIONS
+
+User Preferences:
+- Request: {user_request}
+- Genre: {genre}
+- Mood: {mood}
+- Timeframe: {timeframe}
+- Count needed: {num_recommendations}
+
+SEARCH STRATEGY (follow in order):
+1. Read the Analysis Agent's API_QUERY from the context above.
+2. If the request names a SPECIFIC show → call `search_tv_shows` with
+   that name as the query.
+3. If the request is about a GENRE or MOOD → call `discover_tv_shows`
+   with the detected genre. Never use search for genre-only requests.
+4. If the first call returns {num_recommendations}+ usable shows with
+   images, STOP — do not search again.
+5. Never repeat the exact same query twice.
+
+FOR EACH SHOW PROVIDE:
+- Title, first air year
+- Genre, rating (out of 10)
+- Number of seasons (format: "Seasons: X")
+- Number of episodes (format: "Episodes: Y")
+- Brief description, why it matches, 2-3 similar shows
+- image_url and trailer_url (from the tool — do NOT invent)""",
             agent=agents['tv_agent'],
-            expected_output="""List of {num_recommendations} TV show recommendations with complete details.
-            Each must include: title, year, genre, rating, description, why_recommended, similar_titles, image_url, trailer_url.""",
-            async_execution=False,
+            expected_output=(
+                "List of {num_recommendations} TV shows. Each must include: "
+                "title, year, genre, rating, description, why_recommended, "
+                "similar_titles, image_url, trailer_url."
+            ),
+            context=[analysis_task],
             max_iter=5,
         )
-        
-        # Book recommendation task
+
+        # -----------------------------------------------------------------
+        # 4. Book task
+        # -----------------------------------------------------------------
         book_task = Task(
-            description="""FIND BOOK RECOMMENDATIONS:
-            
-            User Preferences:
-            - Media Type: {media_type}
-            - Genre: {genre}
-            - Mood: {mood}
-            - Timeframe: {timeframe}
-            - Specific Request: {user_request}
-            - Number Needed: {num_recommendations}
-            
-            REQUIREMENTS:
-            - Find {num_recommendations} highly-rated books
-            - Match user preferences closely
-            - Include diverse authors and styles
-            - Use Google Books API for accurate data
-            
-            FOR EACH BOOK, PROVIDE:
-            - Title and author
-            - Publication year
-            - Genre classification
-            - Rating (out of 5)
-            - Brief description
-            - Why it matches user preferences
-            - 2-3 similar books
-            - Image/Cover URL (from search results)
-            
-            SMART STOPPING RULES:
-            1. If your FIRST search returns {num_recommendations} or more high-quality books with images, STOP and return them immediately.
-            2. Do NOT run the exact same search query twice.
-            3. Do NOT loop unnecessarily. Speed is quality.
-            """,
+            description="""FIND BOOK RECOMMENDATIONS
+
+User Preferences:
+- Request: {user_request}
+- Genre: {genre}
+- Mood: {mood}
+- Timeframe: {timeframe}
+- Count needed: {num_recommendations}
+
+SEARCH STRATEGY (follow in order):
+1. Read the Analysis Agent's API_QUERY from the context above and use
+   it as the `query` for `search_books`. It is already optimised for
+   the Google Books API.
+2. If the first call returns {num_recommendations}+ usable books with
+   images, STOP — do not search again.
+3. Only call `get_book_details` when you need extra info missing from
+   the search results.
+4. Never repeat the exact same query twice.
+
+FOR EACH BOOK PROVIDE:
+- Title, author(s), publication year
+- Genre, rating (out of 5)
+- Brief description (2-3 sentences)
+- Why it matches the request
+- 2-3 similar book titles
+- image_url (cover) and preview_url if available""",
             agent=agents['book_agent'],
-            expected_output="""List of {num_recommendations} book recommendations with complete details.
-            Each must include: title, author, published_year, genre, rating, description, why_recommended, similar_titles, image_url.""",
-            async_execution=False,
+            expected_output=(
+                "List of {num_recommendations} books. Each must include: "
+                "title, author, published_year, genre, rating, description, "
+                "why_recommended, similar_titles, image_url."
+            ),
+            context=[analysis_task],
             max_iter=5,
         )
-        
-        # Research task
+
+        # -----------------------------------------------------------------
+        # 5. Research task
+        # -----------------------------------------------------------------
         research_task = Task(
-            description="""RESEARCH ADDITIONAL CONTEXT:
-            
-            User Request: {user_request}
-            Media Type: {media_type}
-            
-            RESEARCH FOCUS:
-            - Recent news about recommended genres/themes
-            - Trending movies/books/shows in relevant categories
-            - Cultural context and relevance
-            - Critical reception and reviews
-            
-            PROVIDE:
-            - Summary of relevant trends
-            - Notable news or updates
-            - Cultural context insights
-            - Any relevant additional information""",
+            description="""RESEARCH ADDITIONAL CONTEXT
+
+User Request: {user_request}
+Media Type: {media_type}
+
+FOCUS:
+- Recent news or buzz about the recommended genres/themes
+- Trending titles in the relevant category
+- Cultural context and critical reception
+
+PROVIDE:
+- Concise summary of relevant trends (3-5 bullet points max)
+- Any notable recent releases or updates
+- Cultural / seasonal relevance if applicable""",
             agent=agents['research_agent'],
-            expected_output="""Concise research summary with relevant trends, news, and cultural context.
-            Focus on information that enhances recommendation quality.""",
-            async_execution=False,
+            expected_output=(
+                "Concise research summary with trends, news, and cultural context "
+                "that enhances recommendation quality."
+            ),
             max_iter=2,
         )
-        
-        # Editor task
+
+        # -----------------------------------------------------------------
+        # 6. Editor task
+        # -----------------------------------------------------------------
         editor_task = Task(
-            description="""FINALIZE RECOMMENDATIONS:
-            
-            COMPILE AND REFINE:
-            - Combine recommendations from all specialists
-            - Remove duplicates and ensure diversity
-            - Add personalized explanations
-            - Rank by relevance and quality
-            - Incorporate research insights
-            - HANDLE IMPOSSIBLE REQUESTS with special fields and explanations
-            
-            IMPOSSIBLE/CONTRADICTORY REQUEST HANDLING:
-            If the Analysis Agent detected contradictions OR you identify impossible requirements:
-            1. Set "is_compromise": true for affected recommendations
-            2. Add "compromise_explanation" field with a clear, empathetic explanation
-            3. In the explanation, specifically address:
-               - What aspect of the request is impossible/contradictory
-               - Why the combination doesn't exist or isn't feasible
-               - What aspect was prioritized in the compromise
-               - Why this recommendation is still the best match
-            
-            OUTPUT REQUIREMENTS:
-            - Valid JSON array only
-            - Exactly {num_recommendations} total recommendations
-            - Mix of media types if applicable (though user will select one specific type)
-            - Clear personalization for each item
-            
-            CRITICAL: Return ONLY valid JSON, no other text.
-            CRITICAL RULES FOR URLs:
-            - ONLY use image_url and trailer_url values that were provided by the Movie/Book/TV agents
-            - DO NOT generate or invent URLs
-            - If a URL is missing from the specialist's output, set it to null
-            - NEVER create fake TMDB or YouTube URLs
-            
-            JSON FORMAT:
-            [
-              {{
-                "title": "Item Title",
-                "type": "movie/book/tv",
-                "year": "2023",
-                "genre": "Genre1, Genre2",
-                "rating": 8.5,
-                "description": "Brief description",
-                "why_recommended": "Personalized explanation",
-                "is_compromise": false,
-                "compromise_explanation": "Only include if is_compromise is true - detailed explanation of the mismatch",
-                "similar_titles": ["Title1", "Title2", "Title3"],
-                "image_url": "https://...",
-                "trailer_url": "https://www.youtube.com/...",
-                "preview_url": "https://books.google.com/...",
-                "seasons": "3 (if TV)",
-                "episodes": "24 (if TV)"
-              }}
-            ]""",
+            description="""FINALIZE AND FORMAT RECOMMENDATIONS
+
+COMPILE AND REFINE:
+- Combine output from all specialist agents above.
+- Remove duplicates; ensure diversity across recommendations.
+- Add personalised explanations tied to the user request.
+- Rank by relevance and quality.
+- Incorporate research insights where useful.
+
+IMPOSSIBLE / CONTRADICTORY REQUEST HANDLING:
+If the Analysis Agent flagged a contradiction:
+1. Set "is_compromise": true for affected items.
+2. Add "compromise_explanation" (empathetic, 1-2 sentences) explaining:
+   - What was impossible/contradictory
+   - What was prioritised in this recommendation
+   - Why it is still a good match
+
+OUTPUT RULES:
+- Return ONLY a valid JSON array — no prose before or after.
+- Exactly {num_recommendations} items.
+- URLs: use ONLY values provided by the specialist agents.
+  Never invent or guess image_url / trailer_url values.
+  Set to null if not supplied.
+
+JSON SCHEMA (each item):
+[
+  {{
+    "title": "string",
+    "type": "movie | book | tv",
+    "year": "string",
+    "genre": "string",
+    "rating": number,
+    "description": "string",
+    "why_recommended": "string",
+    "is_compromise": false,
+    "compromise_explanation": "string or null",
+    "similar_titles": ["string"],
+    "image_url": "string or null",
+    "trailer_url": "string or null",
+    "preview_url": "string or null",
+    "seasons": "string or null",
+    "episodes": "string or null"
+  }}
+]""",
             agent=agents['editor_agent'],
-            expected_output="""Valid JSON array with exactly {num_recommendations} personalized media recommendations.
-            Each item must have: title, type, year, genre, rating, description, why_recommended, similar_titles, image_url.
-            Include 'preview_url' for books if available.
-            NO additional text outside JSON.""",
+            expected_output=(
+                "Valid JSON array of exactly {num_recommendations} items. "
+                "Each item has: title, type, year, genre, rating, description, "
+                "why_recommended, similar_titles, image_url. "
+                "No text outside the JSON array."
+            ),
             max_iter=3,
-            context=[movie_task, book_task, tv_series_task, research_task],
+            context=[analysis_task, movie_task, book_task, tv_series_task, research_task],
         )
-        
-        logger.info("All tasks initialized successfully")
-        
+
+        logger.info("All tasks initialised successfully")
+
         return {
-            'analysis_task': analysis_task,
-            'movie_task': movie_task,
-            'book_task': book_task,
+            'analysis_task':  analysis_task,
+            'movie_task':     movie_task,
+            'book_task':      book_task,
             'tv_series_task': tv_series_task,
-            'research_task': research_task,
-            'editor_task': editor_task
+            'research_task':  research_task,
+            'editor_task':    editor_task,
         }
-        
+
     except Exception as e:
         logger.error(f"Failed to setup tasks: {e}")
         raise

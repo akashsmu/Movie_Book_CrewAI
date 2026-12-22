@@ -1,7 +1,6 @@
 from crewai import Agent, Task, Crew, Process, LLM
 import os
 from typing import Dict, List, Optional, Any
-import concurrent.futures
 import requests
 import json
 import re
@@ -58,7 +57,26 @@ class MediaRecommendationCrew:
         self.tv_series_task = tasks['tv_series_task']
         self.research_task = tasks['research_task']
         self.editor_task = tasks['editor_task']
-        
+
+        # Snapshot original templates so each request gets a clean slate.
+        # Without this, .format() permanently destroys the {placeholders} on the
+        # first run, making every subsequent request repeat the first request's data.
+        self._desc_templates = {
+            'analysis':  self.analysis_task.description,
+            'movie':     self.movie_task.description,
+            'book':      self.book_task.description,
+            'tv':        self.tv_series_task.description,
+            'research':  self.research_task.description,
+            'editor':    self.editor_task.description,
+        }
+        self._output_templates = {
+            'movie':  self.movie_task.expected_output,
+            'book':   self.book_task.expected_output,
+            'tv':     self.tv_series_task.expected_output,
+            'editor': self.editor_task.expected_output,
+        }
+
+        self.latest_trace: list = []
         logger.info("MediaRecommendationCrew initialized successfully")
     
     def _setup_llm(self) -> LLM:
@@ -127,14 +145,21 @@ class MediaRecommendationCrew:
             # Store external callback
             self.external_step_callback = step_callback
             
-            # Update tasks with current inputs
-            self._update_task_descriptions(task_inputs)
-            
-            # FAST PATH CHECK
+            # FAST PATH CHECK — do this before task description update so we can
+            # inject the detected genre/type into task_inputs if found
             fast_path_match = self._check_fast_path(user_request)
             if fast_path_match:
+                # Override sidebar values with what was detected in the text so the
+                # specialist agent gets the right genre pre-filled
+                if fast_path_match.get('genre'):
+                    task_inputs['genre'] = fast_path_match['genre']
+                task_inputs['media_type'] = fast_path_match['type']
+
+            # Update tasks with current inputs (always after potential fast-path override)
+            self._update_task_descriptions(task_inputs)
+
+            if fast_path_match:
                 logger.info(f"Fast Path triggered: {fast_path_match}")
-                # Bypass Analysis Agent
                 crew = self._create_fast_path_crew(fast_path_match)
             else:
                 # Normal flow
@@ -175,14 +200,19 @@ class MediaRecommendationCrew:
             raise ValueError("Number of recommendations must be between 1 and 10")
     
     def _update_task_descriptions(self, task_inputs: Dict[str, Any]):
-        """Update task descriptions with current inputs"""
+        """Restore original task templates then interpolate the current request's values."""
         try:
-            self.analysis_task.description = self.analysis_task.description.format(**task_inputs)
-            self.movie_task.description = self.movie_task.description.format(**task_inputs)
-            self.book_task.description = self.book_task.description.format(**task_inputs)
-            self.tv_series_task.description = self.tv_series_task.description.format(**task_inputs)
-            self.research_task.description = self.research_task.description.format(**task_inputs)
-            self.editor_task.description = self.editor_task.description.format(**task_inputs)
+            self.analysis_task.description    = self._desc_templates['analysis'].format(**task_inputs)
+            self.movie_task.description        = self._desc_templates['movie'].format(**task_inputs)
+            self.book_task.description         = self._desc_templates['book'].format(**task_inputs)
+            self.tv_series_task.description    = self._desc_templates['tv'].format(**task_inputs)
+            self.research_task.description     = self._desc_templates['research'].format(**task_inputs)
+            self.editor_task.description       = self._desc_templates['editor'].format(**task_inputs)
+            # expected_output fields can also carry {num_recommendations}
+            self.movie_task.expected_output    = self._output_templates['movie'].format(**task_inputs)
+            self.book_task.expected_output     = self._output_templates['book'].format(**task_inputs)
+            self.tv_series_task.expected_output = self._output_templates['tv'].format(**task_inputs)
+            self.editor_task.expected_output   = self._output_templates['editor'].format(**task_inputs)
         except KeyError as e:
             logger.warning(f"Missing key in task inputs: {e}")
 
@@ -221,30 +251,95 @@ class MediaRecommendationCrew:
         except Exception as e:
             logger.warning(f"Error in task callback: {e}")
     
+    # Canonical genre lookup (longest alias first so "science fiction" beats "sci")
+    _GENRE_ALIASES: Dict[str, str] = {
+        'science fiction': 'sci-fi', 'sci-fi': 'sci-fi', 'sci fi': 'sci-fi',
+        'scifi': 'sci-fi',
+        'action': 'action',
+        'adventure': 'adventure',
+        'animation': 'animation', 'animated': 'animation', 'anime': 'animation',
+        'comedy': 'comedy', 'comedies': 'comedy', 'funny': 'comedy',
+        'crime': 'crime',
+        'documentary': 'documentary', 'documentaries': 'documentary', 'docuseries': 'documentary',
+        'drama': 'drama',
+        'family': 'family',
+        'fantasy': 'fantasy',
+        'history': 'history', 'historical': 'history',
+        'horror': 'horror', 'scary': 'horror', 'terrifying': 'horror',
+        'music': 'music', 'musical': 'music',
+        'mystery': 'mystery',
+        'romance': 'romance', 'romantic': 'romance', 'love story': 'romance',
+        'thriller': 'thriller', 'suspense': 'thriller',
+        'war': 'war',
+        'western': 'western',
+    }
+
+    # Canonical type lookup
+    _TYPE_ALIASES: Dict[str, str] = {
+        'movie': 'movie', 'movies': 'movie', 'film': 'movie', 'films': 'movie',
+        'cinema': 'movie', 'flick': 'movie', 'flicks': 'movie',
+        'book': 'book', 'books': 'book', 'novel': 'book', 'novels': 'book',
+        'read': 'book', 'reading': 'book', 'fiction': 'book', 'nonfiction': 'book',
+        'tv show': 'tv', 'tv series': 'tv', 'tv shows': 'tv',
+        'tv': 'tv', 'show': 'tv', 'shows': 'tv', 'series': 'tv',
+        'television': 'tv', 'streaming': 'tv', 'binge': 'tv',
+    }
+
+    # Words that signal complex/specific requests that need the analysis agent
+    _COMPLEX_SIGNALS = (
+        'like ', 'similar to', 'reminds me', 'such as', 'based on',
+        'with actors', 'starring', 'directed by', 'written by',
+        'except', 'but not', 'avoid', 'without',
+        'because', 'since', 'after watching', 'just finished',
+        'that deals with', 'about a ', 'where the', 'in which',
+        'that is both', 'combination of',
+    )
+
+    # Words to strip before counting "significant" remaining tokens
+    _NOISE = {
+        'best', 'top', 'good', 'great', 'popular', 'recommend', 'recommended',
+        'suggest', 'give', 'find', 'get', 'want', 'like', 'some', 'me', 'us',
+        'i', 'a', 'an', 'the', 'to', 'watch', 'read', 'see', 'few',
+        'latest', 'recent', 'new', 'classic', 'old', 'exciting', 'interesting',
+        'amazing', 'awesome', 'must', 'please', 'can', 'you', 'show',
+        'any', 'just', 'really', 'very', 'so', 'of',
+    }
+
     def _check_fast_path(self, user_request: str) -> Optional[Dict]:
-        """Check if request allows for fast path execution"""
-        # Simple regex for "genre media_type" patterns
-        
-        request = user_request.lower().strip()
-        
-        # Patterns
-        type_patterns = {
-            'movie': r'\s+movies?$',
-            'book': r'\s+books?$',
-            'tv': r'\s+(tv|shows?|series)$'
-        }
-        
-        genres = r'(action|adventure|animation|comedy|crime|documentary|drama|family|fantasy|history|horror|music|mystery|romance|sci-fi|sci fi|science fiction|thriller|war|western)'
-        
-        for m_type, pattern_suffix in type_patterns.items():
-            pattern = f"^{genres}{pattern_suffix}"
-            match = re.search(pattern, request)
-            if match:
-                genre = match.group(1)
-                if genre == 'sci fi': genre = 'sci-fi'
-                return {"type": m_type, "genre": genre}
-            
-        return None
+        """Return {type, genre} when the request is simple enough to skip analysis."""
+        req = user_request.lower().strip()
+
+        # Bail immediately on complex descriptive requests
+        if any(sig in req for sig in self._COMPLEX_SIGNALS):
+            return None
+
+        # --- detect genre (longest alias first) ---
+        detected_genre: Optional[str] = None
+        for alias in sorted(self._GENRE_ALIASES, key=len, reverse=True):
+            if alias in req:
+                detected_genre = self._GENRE_ALIASES[alias]
+                break
+
+        # --- detect type (longest alias first) ---
+        detected_type: Optional[str] = None
+        for alias in sorted(self._TYPE_ALIASES, key=len, reverse=True):
+            if alias in req:
+                detected_type = self._TYPE_ALIASES[alias]
+                break
+
+        if not detected_genre or not detected_type:
+            return None
+
+        # Count tokens that aren't genre/type/noise — too many means a complex request
+        tokens = set(req.replace('-', ' ').split())
+        genre_tokens = set(detected_genre.replace('-', ' ').split())
+        type_tokens  = set(detected_type.split())
+        significant  = tokens - self._NOISE - genre_tokens - type_tokens
+        # Allow up to 3 extra tokens (e.g. "some good recent horror movies")
+        if len(significant) > 3:
+            return None
+
+        return {"type": detected_type, "genre": detected_genre}
 
     def _create_fast_path_crew(self, context: Dict) -> Crew:
         """Create a simplified crew for fast execution"""
@@ -312,38 +407,6 @@ class MediaRecommendationCrew:
             step_callback=self._log_step,
             task_callback=self._log_task
         )
-    
-    def _execute_crew_with_timeout(self, crew: Crew, inputs: Dict[str, Any], timeout: int = 120):
-        """Execute crew with timeout protection."""
-        start_time = time.time()
-        logger.info("Starting crew kickoff (with timeout protection)...")
-
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-            future = executor.submit(self._run_crew_kickoff, crew, inputs)
-            try:
-                result = future.result(timeout=timeout)
-                execution_time = time.time() - start_time
-                logger.info(f"Crew kickoff completed in {execution_time:.2f}s")
-                return result
-            except concurrent.futures.TimeoutError:
-                logger.error(f"Crew kickoff exceeded timeout of {timeout}s; returning early and using fallback")
-                try:
-                    future.cancel()
-                except Exception:
-                    pass
-                return None
-            except Exception as e:
-                execution_time = time.time() - start_time
-                logger.error(f"Crew kickoff failed after {execution_time:.2f}s: {e}")
-                return None
-
-    def _run_crew_kickoff(self, crew: Crew, inputs: Dict[str, Any]):
-        """Small wrapper to call crew.kickoff() so it can be run in a thread."""
-        try:
-            return crew.kickoff()
-        except Exception as e:
-            logger.error(f"Error during crew.kickoff(): {e}")
-            raise
     
     def _process_crew_result(self, result: Any, user_request: str, media_type: str) -> List[Dict]:
         """Process and validate crew result"""

@@ -28,8 +28,8 @@ class TVDetailsInput(BaseModel):
 
 class DiscoverTVInput(BaseModel):
     genre: str = Field(description="The genre to filter by (e.g., 'Action & Adventure', 'Drama', 'Comedy')")
-    min_rating: Optional[float] = Field(default=None, description="Minimum rating (0-10) to filter by")
-    sort_by: Optional[str] = Field(default="popularity.desc", description="Sort order (default: popularity.desc)")
+    min_rating: Optional[float] = Field(default=7.0, description="Minimum rating (0-10), default 7.0")
+    sort_by: Optional[str] = Field(default="vote_average.desc", description="Sort order (default: vote_average.desc)")
 
 
 class TVSearchTool(BaseTool):
@@ -433,8 +433,8 @@ class DiscoverTVTool(BaseTool):
                         genre_id = v
                         break
             
-            page = random.randint(1, 5)
-            
+            page = random.randint(1, 3)  # Stay in high-quality range
+
             url = "https://api.themoviedb.org/3/discover/tv"
             params = {
                 'api_key': api_key,
@@ -442,11 +442,9 @@ class DiscoverTVTool(BaseTool):
                 'sort_by': sort_by,
                 'language': 'en-US',
                 'page': page,
-                'vote_count.gte': 50
+                'vote_count.gte': 100,
+                'vote_average.gte': min_rating or 7.0,
             }
-            
-            if min_rating:
-                params['vote_average.gte'] = min_rating
             
             response = _session.get(url, params=params, timeout=5)
             
