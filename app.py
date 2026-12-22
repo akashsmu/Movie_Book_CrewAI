@@ -25,6 +25,12 @@ from typing import Dict, List, Optional
 from dotenv import load_dotenv
 from crew import MediaRecommendationCrew
 from personalization_manager import PersonalizationManager
+
+
+@st.cache_resource(show_spinner=False)
+def get_crew() -> MediaRecommendationCrew:
+    """Instantiate the crew once per process and reuse across all Streamlit reruns."""
+    return MediaRecommendationCrew()
 from threading import Thread
 from api.movie_tools import DiscoverMoviesTool
 from api.tv_tools import DiscoverTVTool
@@ -145,8 +151,8 @@ class MediaRecommenderApp:
                     # Use Mem0 semantic retrieval if available, otherwise falls back to legacy
                     personalization_context = self.personalization_manager.get_relevant_memories(user_id, user_input)
                 
-                # Initialize crew and get recommendations
-                crew = MediaRecommendationCrew()
+                # Reuse cached crew (agents are expensive to reconstruct)
+                crew = get_crew()
                 
                 # Map UI media type to internal type
                 internal_media_type = media_type.lower()

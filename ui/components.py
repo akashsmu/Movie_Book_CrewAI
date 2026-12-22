@@ -180,7 +180,7 @@ def display_recommendations(recommendations: List[Dict], personalization_manager
                 # Display proper image or fallback emoji
                 if rec.get('image_url'):
                     try:
-                        st.image(rec['image_url'], use_container_width=True, width="stretch")
+                        st.image(rec['image_url'], use_container_width=True)
                     except Exception:
                         st.markdown(f"<h3>{emoji} #{i}</h3>", unsafe_allow_html=True)
                 else:

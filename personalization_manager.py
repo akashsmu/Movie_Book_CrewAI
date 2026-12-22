@@ -79,38 +79,6 @@ class PersonalizationManager:
             logger.error(f"Failed to retrieve memories: {e}")
             return self.get_user_context(user_id) # Fallback
 
-    def record_feedback(self, user_id: str, recommendation: Dict, liked: bool):
-        """Record explicit feedback (Like/Dislike) into Mem0"""
-        timestamp = datetime.now().isoformat()
-        
-        # 1. Update Legacy History (for UI/Watchlist tracking if needed)
-        self._record_feedback_legacy(user_id, recommendation, liked)
-        
-        # 2. Add to Mem0
-        if self.memory:
-            action = "liked" if liked else "disliked"
-            title = recommendation.get('title', 'Unknown')
-            rec_type = recommendation.get('type', 'Unknown')
-            genre = recommendation.get('genre', 'Unknown')
-            description = recommendation.get('description', '')
-            
-            # Construct a rich memory text
-            memory_text = (
-                f"User {action} the {rec_type} '{title}' (Genre: {genre}). "
-                f"Item description: {description}"
-            )
-            
-            # Metadata helps filters if we use them later
-            metadata = {
-                "type": "feedback",
-                "action": action,
-                "media_type": rec_type,
-                "genre": genre,
-                "timestamp": timestamp
-            }
-            
-            self.add_memory(user_id, memory_text, metadata=metadata)
-
     # --- Legacy / Watchlist Methods ---
     
     def save_user_preferences(self, user_id: str, media_type: str, genre: str, 
