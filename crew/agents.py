@@ -34,6 +34,7 @@ def create_agents(llm: LLM) -> dict:
             so the recommendation team can provide the best possible compromise with clear explanations.""",
             verbose=False,
             allow_delegation=False,
+            inject_date=True,
             llm=llm,
             max_iter=5,
             max_rpm=20
@@ -48,6 +49,7 @@ def create_agents(llm: LLM) -> dict:
             You consider factors like ratings, reviews, cultural relevance, and thematic alignment.""",
             verbose=False,
             allow_delegation=False,
+            inject_date=True,
             llm=llm,
             tools=movie_tools + [search_tools[0]],  # movie tools + similar_titles_tool
             max_iter=10,
@@ -63,6 +65,7 @@ def create_agents(llm: LLM) -> dict:
             You consider writing style, author reputation, thematic elements, and reader reviews.""",
             verbose=False,
             allow_delegation=False,
+            inject_date=True,
             llm=llm,
             tools=book_tools + [search_tools[0]],  # book tools + similar_titles_tool
             max_iter=10,
@@ -81,6 +84,7 @@ def create_agents(llm: LLM) -> dict:
         You understand the nuances of different TV formats.""",
             verbose=False,
             allow_delegation=False,
+            inject_date=True,
             llm=llm,
             tools=tv_tools + [search_tools[0]], # tv tools + similar_titles_tool
             max_iter=10,
@@ -95,6 +99,7 @@ def create_agents(llm: LLM) -> dict:
             trending information, and cultural insights about recommended media to provide comprehensive recommendations.""",
             verbose=False,
             allow_delegation=False,
+            inject_date=True,
             llm=llm,
             tools=search_tools,
             max_iter=10,
@@ -113,6 +118,7 @@ def create_agents(llm: LLM) -> dict:
             aspects cannot be met, while highlighting what makes the recommendation still valuable.""",
             verbose=False,
             allow_delegation=False,
+            inject_date=True,
             llm=llm,
             max_iter=5,
             max_rpm=20
