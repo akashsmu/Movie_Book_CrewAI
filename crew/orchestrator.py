@@ -76,6 +76,10 @@ class MediaRecommendationCrew:
             'editor': self.editor_task.expected_output,
         }
 
+        self._expected_count = 0
+        self.editor_task.guardrail = self._validate_editor_output
+        self.editor_task.guardrail_max_retries = 2
+
         self.latest_trace: list = []
         logger.info("MediaRecommendationCrew initialized successfully")
     
@@ -128,6 +132,7 @@ class MediaRecommendationCrew:
         try:
             # Validate inputs
             self._validate_inputs(user_request, media_type, num_recommendations)
+            self._expected_count = num_recommendations
             self._current_media_type = media_type  # Store for task configuration
             self._current_user_request = user_request  # Store for task configuration
 
@@ -186,6 +191,18 @@ class MediaRecommendationCrew:
         finally:
             if hasattr(self, '_current_media_type'):
                 del self._current_media_type  # Clean up any stored state
+
+    def _validate_editor_output(self, output) -> tuple:
+        """Guardrail: editor must return exactly the requested number of titled items."""
+        structured = getattr(output, 'pydantic', None)
+        recs = getattr(structured, 'recommendations', None)
+        if recs is None:
+            return False, "Return a JSON object with a 'recommendations' array."
+        if len(recs) != self._expected_count:
+            return False, f"Expected exactly {self._expected_count} recommendations, got {len(recs)}."
+        if any(not r.title.strip() for r in recs):
+            return False, "Every recommendation needs a non-empty title."
+        return True, output
 
     def _validate_inputs(self, user_request: str, media_type: str, num_recommendations: int):
         """Validate input parameters"""
