@@ -26,7 +26,9 @@ load_dotenv()
 def run_evaluation():
     print("🚀 Starting Ragas Evaluation Sequence...")
     
-    crew = MediaRecommendationCrew()
+    from crew.llm_factory import PROVIDERS, DEFAULT_PROVIDER, LLMSettings, resolve_api_key
+    cfg = PROVIDERS[DEFAULT_PROVIDER]
+    crew = MediaRecommendationCrew(LLMSettings(DEFAULT_PROVIDER, resolve_api_key(DEFAULT_PROVIDER, None), cfg["fast"], cfg["strong"]))
     
     results_data = {
         "question": [],

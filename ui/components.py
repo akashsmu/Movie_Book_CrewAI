@@ -4,6 +4,32 @@ import streamlit as st
 import urllib.parse
 from typing import List, Dict, Tuple
 from ui.social_card import generate_social_card
+from crew.llm_factory import PROVIDERS, DEFAULT_PROVIDER, LLMSettings, resolve_api_key
+
+
+def render_provider_settings() -> LLMSettings:
+    """Sidebar block to pick an AI provider and enter its API key (kept in session only)."""
+    names = list(PROVIDERS)
+    with st.expander("🔑 AI Provider & API key", expanded=True):
+        provider = st.selectbox("Provider", names, index=names.index(DEFAULT_PROVIDER), key="llm_provider")
+        cfg = PROVIDERS[provider]
+        typed = st.text_input(
+            f"{provider} API key", type="password", key=f"api_key_{cfg['prefix']}",
+            placeholder=cfg["placeholder"],
+            help="Kept only in this browser session. It is never saved to disk or logged.",
+        )
+        api_key = resolve_api_key(provider, typed)
+        if typed.strip():
+            st.caption("Using the key you entered.")
+        elif api_key:
+            st.caption(f"Using {cfg['env']} from the environment.")
+        else:
+            st.warning("Enter an API key to get recommendations.")
+        model, editor_model = cfg["fast"], cfg["strong"]
+        if st.checkbox("Customize models", key=f"custom_models_{cfg['prefix']}"):
+            model = st.text_input("Model (search agents)", value=cfg["fast"], key=f"model_{cfg['prefix']}").strip() or cfg["fast"]
+            editor_model = st.text_input("Model (final editor)", value=cfg["strong"], key=f"editor_model_{cfg['prefix']}").strip() or cfg["strong"]
+    return LLMSettings(provider, api_key, model, editor_model)
 
 
 def render_sidebar(personalization_manager) -> Tuple:
@@ -14,10 +40,11 @@ def render_sidebar(personalization_manager) -> Tuple:
         personalization_manager: Instance of PersonalizationManager
         
     Returns:
-        Tuple of (media_type, genre, mood, timeframe, use_personalization, user_id)
+        Tuple of (media_type, genre, mood, timeframe, use_personalization, user_id, llm_settings)
     """
     with st.sidebar:
         st.title("🎬📚 Media Recommender")
+        llm_settings = render_provider_settings()
         
         # Watchlist Section
         st.markdown("---")
@@ -86,7 +113,7 @@ def render_sidebar(personalization_manager) -> Tuple:
             personalization_manager.clear_user_history(user_id)
             st.success("History cleared!")
         
-        return media_type, genre, mood, timeframe, use_personalization, user_id
+        return media_type, genre, mood, timeframe, use_personalization, user_id, llm_settings
 
 
 def get_external_link(title: str, media_type: str) -> str:

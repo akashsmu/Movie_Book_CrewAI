@@ -15,10 +15,8 @@ def load_environment():
     
     load_dotenv()
     
-    # Check for required API keys
-    if not os.getenv('OPENAI_API_KEY'):
-        print("OPENAI_API_KEY not found in .env file.")
-        sys.exit(1)
+    if not any(os.getenv(k) for k in ('OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY')):
+        print("No LLM API key found in .env; you can enter one in the app sidebar.")
 
 def main():
     """Main run function"""
