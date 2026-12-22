@@ -120,10 +120,12 @@ def create_agents(llm: LLM) -> dict:
             allow_delegation=False,
             inject_date=True,
             llm=llm,
+            reasoning=True,
+            max_reasoning_attempts=3,
             max_iter=5,
             max_rpm=20
         )
-        
+
         logger.info("All agents initialized successfully")
         
         return {
